@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths-ignore: ['**.md']
+    paths-ignore: ['**.md', '.github/workflows/promote.yml', '.github/workflows/launch.yml', '.github/workflows/smoke.yml']
   workflow_dispatch:
 permissions:
   contents: read

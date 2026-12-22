@@ -1,0 +1,64 @@
+name: Publish verified Vita artifact
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Successful main branch Vita iOS run ID
+        required: true
+      version:
+        description: Existing release tag, such as v1.0.0
+        required: true
+      checksum:
+        description: Reviewed IPA SHA-256
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify origin, app tree, digest and version before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+          TAG: ${{ inputs.version }}
+          DIGEST: ${{ inputs.checksum }}
+        run: |
+          set -euo pipefail
+          [[ $RUN =~ ^[0-9]+$ && $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $DIGEST =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" > "$RUNNER_TEMP/run.json"
+          jq -e '.path==".github/workflows/ios.yml" and .event=="push" and .head_branch=="main" and .conclusion=="success" and .head_repository.full_name==.repository.full_name' "$RUNNER_TEMP/run.json"
+          source_commit=$(jq -r .head_sha "$RUNNER_TEMP/run.json")
+          git merge-base --is-ancestor "$source_commit" "$TAG"
+          git diff --exit-code "$source_commit" "$TAG" -- . ':(exclude)PROJECT_STATUS.md'
+          cd "$RUNNER_TEMP"
+          export GH_REPO="$GITHUB_REPOSITORY"
+          gh run download "$RUN" -n Vita-unsigned
+          IPA="Vita-$TAG.ipa"
+          echo "$DIGEST  $IPA" | sha256sum -c -
+          test "$(awk 'NR==1 {print $1}' "$IPA.sha256")" = "$DIGEST"
+          unzip -tq "$IPA"
+          unzip -p "$IPA" Payload/Vita.app/Info.plist > Info.plist
+          python3 - <<'PY'
+          import os, plistlib, pathlib
+          p=plistlib.loads(pathlib.Path('Info.plist').read_bytes())
+          assert p['CFBundleIdentifier']=='com.yann359.Vita'
+          assert p['UIDeviceFamily']==[1]
+          assert 'v'+p['CFBundleShortVersionString']==os.environ['TAG']
+          assert p['CFBundleVersion']==pathlib.Path('build-number.txt').read_text().strip()
+          PY
+          gh api "repos/$GH_REPO/releases" --paginate --jq '.[].tag_name' > tags
+          if [ -s tags ]; then
+            last=$(sort -V tags | tail -1)
+            test "$last" != "$TAG"
+            test "$(printf '%s\n' "$last" "$TAG" | sort -Vu | tail -1)" = "$TAG"
+            gh release download "$last" -p build-number.txt -D previous
+            test "$(cat build-number.txt)" -gt "$(cat previous/build-number.txt)"
+          fi
+          gh release create "$TAG" --verify-tag --title "Vita $TAG" --notes "iPhone · iOS 26+ · arm64 未签名，请自行重签。离线候选需确认食物与重量，云端需个人 API 密钥并可能计费。由已校验的 macOS 构建 $RUN 发布，测试范围与真机待验项见 PROJECT_STATUS.md。" "$IPA" "$IPA.sha256" build-number.txt
