@@ -20,3 +20,42 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version | grep '^26\.'
       - run: swift test
+      - name: Compile and verify
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          xcodegen generate
+          set -o pipefail
+          xcodebuild -scheme Vita -configuration Release -destination 'generic/platform=iOS' -derivedDataPath DerivedData ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E 'warning:|error:|BUILD |failed' || { tail -50 "$RUNNER_TEMP/build.log"; exit 1; }
+          bash Scripts/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vita-unsigned
+          path: |
+            Vita-v*.ipa
+            *.sha256
+            build-number.txt
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Vita-unsigned
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test -f "Vita-$GITHUB_REF_NAME.ipa"
+          sha256sum -c *.sha256
+          gh api "repos/$GH_REPO/releases" --paginate --jq '.[].tag_name' > tags
+          if [ -s tags ]; then
+            last=$(sort -V tags | tail -1)
+            test "$(printf '%s\n' "$last" "$GITHUB_REF_NAME" | sort -Vu | tail -1)" = "$GITHUB_REF_NAME"
+            gh release download "$last" -p build-number.txt -D previous
+            test "$(cat build-number.txt)" -gt "$(cat previous/build-number.txt)"
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Vita $GITHUB_REF_NAME" --notes "iOS 26+ · iPhone arm64 · 未签名，需自行重签。识别与份量需核对，云端需自备密钥，可能产生费用。真机验证进度见 PROJECT_STATUS.md。" *.ipa *.sha256 build-number.txt
