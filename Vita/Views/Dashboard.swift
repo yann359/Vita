@@ -26,8 +26,18 @@ struct Dashboard: View {
             let items = meals.flatMap(\.items)
             List {
                 Section {
-                    DayStrip(day:$store.day)
+                    VStack(alignment:.leading,spacing:14) {
+                        Text(store.day,format:.dateTime.month().day().weekday(.wide))
+                            .font(.headline).foregroundStyle(.secondary)
+                        DayStrip(day:$store.day)
+                    }.padding(.top,6)
                     EnergyRing(total:items.total("1008"),goal:store.journal.profile.target("1008") ?? 2000)
+                    if meals.isEmpty {
+                        ViewThatFits(in:.horizontal) {
+                            HStack(spacing:18) { firstActions }
+                            VStack(spacing:14) { firstActions }
+                        }.frame(maxWidth:.infinity).padding(.bottom,6)
+                    }
                     ForEach(Nutrient.all.dropFirst().prefix(4)) { n in
                         NavigationLink { NutrientDetail(n:n) } label: {
                             MacroBar(n:n,total:items.total(n.id),goal:store.journal.profile.target(n.id)!)
@@ -35,18 +45,6 @@ struct Dashboard: View {
                     }
                     NavigationLink("全部营养素") { Overview() }
                 }.listRowSeparator(.hidden)
-                if meals.isEmpty {
-                    Section {
-                        VStack(spacing:12) {
-                            Text("从一张餐盘照开始").font(.headline)
-                            Text("记录第一餐后，这里会显示当天的营养进度。")
-                                .font(.subheadline).foregroundStyle(.secondary)
-                            Button("拍照记录",systemImage:"camera.fill") { store.capture = true }
-                                .buttonStyle(.glassProminent).controlSize(.large)
-                            Button("手动记录") { draft = Meal(date:store.day) }.buttonStyle(.borderless)
-                        }.frame(maxWidth:.infinity).padding(.vertical)
-                    }
-                }
                 Section {
                     Button { drink = true } label: {
                         let ml = store.journal.water.filter { Calendar.current.isDate($0.date,inSameDayAs:store.day) }.reduce(0) { $0+$1.value }
@@ -75,9 +73,6 @@ struct Dashboard: View {
             }
             .navigationTitle(greeting)
             .toolbar {
-                ToolbarItem(placement:.topBarLeading) {
-                    Text(store.day,format:.dateTime.month().day().weekday()).font(.subheadline)
-                }
                 ToolbarItem(placement:.topBarTrailing) {
                     Button("我的",systemImage:"person.crop.circle") { store.tab = 4 }
                 }
@@ -85,6 +80,11 @@ struct Dashboard: View {
             .sheet(item:$draft) { m in MealEditor(meal:m).errors(store) }
             .sheet(isPresented:$drink) { ReadingForm(weight:false).errors(store) }
         }
+    }
+    @ViewBuilder var firstActions: some View {
+        Button("拍照记录",systemImage:"camera.fill") { store.capture = true }
+            .buttonStyle(.glassProminent).controlSize(.large)
+        Button("手动记录") { draft = Meal(date:store.day) }.buttonStyle(.borderless)
     }
     func hint(_ items:[Portion]) -> String {
         guard !items.isEmpty else { return "饮食和饮水会按所选日期汇总。别忘了记录零食和饮料。" }
@@ -97,6 +97,7 @@ struct Dashboard: View {
 }
 struct DayStrip: View {
     @Binding var day: Date
+    @Environment(\.dynamicTypeSize) var textSize
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
@@ -107,14 +108,15 @@ struct DayStrip: View {
                         Button { withAnimation(.snappy) { day = d } } label: {
                             VStack(spacing:6) {
                                 Text(d,format:.dateTime.weekday(.narrow)).font(.caption)
-                                Text(d,format:.dateTime.day()).font(.headline)
-                            }.frame(minWidth:41,minHeight:62)
+                                Text(String(Calendar.current.component(.day,from:d))).font(.headline)
+                            }.frame(minHeight:62)
+                                .containerRelativeFrame(.horizontal,count:textSize.isAccessibilitySize ? 3 : 7,spacing:8)
                                 .foregroundStyle(selected ? Color(uiColor:.systemBackground) : Color.primary)
                                 .background(selected ? Color.lagoon : .clear,in:Capsule())
-                        }.id(offset).buttonStyle(.plain)
+                            }.id(offset).buttonStyle(.plain).accessibilityLabel(Text(d,format:.dateTime.month().day().weekday()))
                     }
-                }
-            }.scrollIndicators(.hidden).onAppear {
+                }.scrollTargetLayout()
+            }.scrollIndicators(.hidden).scrollTargetBehavior(.viewAligned).onAppear {
                 let diff = Calendar.current.dateComponents([.day],from:Calendar.current.startOfDay(for:Date()),
                                                           to:Calendar.current.startOfDay(for:day)).day ?? 0
                 proxy.scrollTo(max(-30,min(0,diff)),anchor:.center)
@@ -147,7 +149,7 @@ struct EnergyRing: View {
             if let v = total.value, !total.partial {
                 Text("\((ratio*100).rounded().pretty)%  ·  \(v > goal ? "超过参考" : "剩余") \(abs(goal-v).pretty) kcal")
                     .font(.callout.weight(.medium)).foregroundStyle(Color.lagoon)
-            } else { Text(total.partial ? "数据不全，仅显示已知热量" : "暂无可计算的热量").font(.callout).foregroundStyle(.secondary) }
+            } else { Text(total.partial ? "数据不全，仅显示已知热量" : "从一张餐盘照开始").font(.callout).foregroundStyle(.secondary) }
         }.frame(maxWidth:.infinity).onAppear { shown = true }
     }
 }

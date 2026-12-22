@@ -8,14 +8,10 @@ final class VitaUITests: XCTestCase {
         app.launch()
         let begin = app.buttons["先体验，使用通用参考值"].firstMatch
         XCTAssertTrue(begin.waitForExistence(timeout:30),app.debugDescription)
-        let welcome = XCTAttachment(screenshot:app.screenshot())
-        welcome.name = "Vita-Welcome"
-        welcome.lifetime = .keepAlways
-        add(welcome)
         begin.tap()
         let camera = app.tabBars.buttons["拍照"].firstMatch
         XCTAssertTrue(camera.waitForExistence(timeout:15),app.debugDescription)
-        XCUIDevice.shared.appearance = .dark
+        XCTAssertTrue(app.buttons["拍照记录"].firstMatch.waitForExistence(timeout:10))
         sleep(2)
         let today = XCTAttachment(screenshot:app.screenshot())
         today.name = "Vita-Today"

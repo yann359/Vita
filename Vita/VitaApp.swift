@@ -113,7 +113,7 @@ struct HomeTabs: View {
         TabView(selection:Binding(get:{store.tab},set:{ next in
             if next == 2 { store.capture = true } else { store.tab = next }
         })) {
-            Tab("今日",systemImage:"circle.hexagongrid.fill",value:0) { Dashboard() }
+            Tab("今日",systemImage:"house.fill",value:0) { Dashboard() }
             Tab("饮食",systemImage:"fork.knife",value:1) { MealLog() }
             Tab("拍照",systemImage:"camera.circle.fill",value:2) { CaptureView() }
             Tab("趋势",systemImage:"chart.xyaxis.line",value:3) { Trends() }
