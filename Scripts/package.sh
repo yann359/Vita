@@ -20,3 +20,5 @@ info NSCameraUsageDescription
 info CFBundleIcons
 info MinimumOSVersion | grep '^26'
 shasum -a 256 "$ipa" > "$ipa.sha256"
+test "$(info UIDeviceFamily:0)" = 1
+if info UIDeviceFamily:1 2>/dev/null; then exit 1; fi
