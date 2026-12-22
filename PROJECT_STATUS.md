@@ -58,3 +58,11 @@ GitHub 元数据快照，星数和最后推送月份会变化。只研究设计�
 - [Xcode 26.3 验证](https://github.com/yann359/Vita/actions/runs/50961976488)共 6 项测试通过，涵盖单位、缺失项、跨日、幂等、编辑、删除、恢复、迁移、共享照片、档案与识别响应解析。响应解析测试使用测试输入，未调用真实云端。
 - [iPhone 17 Pro Max UI 测试](https://github.com/yann359/Vita/actions/runs/50960465158)通过首次进入、选择米饭、保存 130 kcal 和重启。检查首屏后已修正日期截断和空状态按钮位置。
 - 真机重点验证授权与拒绝、取景、闪光灯、点击对焦、后台恢复、相册方向与裁剪、中文多菜召回率、云端超时与费用、重签后钥匙串、ProMotion、大字体和键盘。优先扩展有授权的中餐库和实拍评测集，再考虑健康平台同步。
+
+## 1.0.0 正式交付记录
+
+- [iPhone 17 Pro Max 独立启动](https://github.com/yann359/Vita/actions/runs/50961600192)通过安装、启动及本地文件落盘检查。[首页修订后的深色 UI 测试](https://github.com/yann359/Vita/actions/runs/50961976458)再次通过，复查截图确认日期完整、七天对齐、拍照与手动按钮首屏可见。首次引导及旧版首页已检查浅色截图。未做多尺寸全量测试。
+- [正式版本](https://github.com/yann359/Vita/releases/tag/v1.0.0)使用 [macOS 构建 50961976488](https://github.com/yann359/Vita/actions/runs/50961976488) 的原始产物。标签任务长时间排队，改用 [Actions 校验并发布](https://github.com/yann359/Vita/actions/runs/50964266589)，确认 f57570a 与标签 93b9215 仅本文件不同。发布成功后取消仍在排队的重复构建 50962311754。
+- 通过公开地址回下载 [Vita-v1.0.0.ipa](https://github.com/yann359/Vita/releases/download/v1.0.0/Vita-v1.0.0.ipa)，758428 字节。SHA-256 为 75fd46fdcc8fab237053fda547b406474bc58b9a221b00817fd0ed46c2856380，与构建包、公开摘要及 GitHub 元数据一致。检查 ZIP、Mach-O arm64、版本、标识、iPhone 类型、资源和 98 条食物数据通过。
+- 常规发布仍走 v 标签。如遇机器持续排队，可在 Actions 手动运行 Publish verified Vita artifact，输入已成功的 main 构建编号、已有标签及核验过的 SHA-256。该流程只接受除本文件外完全一致的应用树，不覆盖旧版本。
+- 本轮未使用任何个人 API 密钥、付费服务、真实饮食照片或签名证书。侧载、实拍和真实云端识别效果仍待真机验收。
