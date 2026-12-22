@@ -159,7 +159,8 @@ struct Journal: Codable {
     }
     func validate() throws {
         let foods = custom + favorites + meals.flatMap(\.items).map(\.food)
-        guard Set(meals.map(\.id)).count == meals.count,
+        guard meals.compactMap(\.photo).allSatisfy({ $0.count == 64 && $0.allSatisfy(\.isHexDigit) }),
+              Set(meals.map(\.id)).count == meals.count,
               Set(custom.map(\.id)).count == custom.count,
               Set(favorites.map(\.id)).count == favorites.count,
               Set(water.map(\.id)).count == water.count, Set(weights.map(\.id)).count == weights.count,
@@ -168,7 +169,10 @@ struct Journal: Codable {
                   Set(meal.items.map(\.id)).count == meal.items.count &&
                   meal.items.allSatisfy { (0.001...100000).contains($0.grams) && $0.count > 0 && $0.gramsPerUnit > 0 && !$0.title.isEmpty }
               }), foods.allSatisfy({ !$0.name.isEmpty && !$0.values.isEmpty && $0.values.values.allSatisfy { (0...1e9).contains($0) } }),
-              (water + weights).allSatisfy({ (0.01...100000).contains($0.value) }),
+              water.allSatisfy({ (0.01...100000).contains($0.value) }),
+              weights.allSatisfy({ (0.01...700).contains($0.value) }),
+              (0...700).contains(profile.weight), (0...300).contains(profile.height),
+              [1.2,1.375,1.55,1.725].contains(profile.activity),
               profile.goals.values.allSatisfy({ (0.01...1e8).contains($0) })
         else { throw VitaError("记录包含无效数据，请检查食物、重量和目标。") }
     }

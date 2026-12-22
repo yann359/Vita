@@ -99,7 +99,7 @@ struct CaptureView: View {
             Text("将处理后的图片发往 OpenAI，使用个人 API 额度，可能计费。不会发送档案、历史记录或定位标签。图片中的可见信息也会上传。")
         }
         .sheet(item:$draft) { meal in
-            MealEditor(meal:meal,image:image,pending:unmatched) { dismiss() }
+            MealEditor(meal:meal,image:image,pending:unmatched) { store.capture = false }
                 .preferredColorScheme(nil).tint(.lagoon).errors(store)
         }
         .sensoryFeedback(.selection,trigger:draft?.id)

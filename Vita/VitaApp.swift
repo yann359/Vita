@@ -37,7 +37,10 @@ import SwiftUI
                 var next = old
                 body(&next,name)
                 let snapshot = next
-                try await Task.detached { try v.save(snapshot) }.value
+                try await Task.detached {
+                    try v.save(snapshot)
+                    v.removeUnusedPhotos(previous:old,current:snapshot)
+                }.value
                 withAnimation(.snappy) { journal = snapshot }
                 revision += 1
                 busy = false

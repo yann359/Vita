@@ -71,6 +71,14 @@ struct Vault {
         try journal.validate()
         try write(Envelope.wrap(journal), to: db)
     }
+    func removeUnusedPhotos(previous: Journal, current: Journal) {
+        // Only remove media referenced by the previous committed state, after commit.
+        // Recovery copies contain their own bytes. Never enumerate/delete unknown files.
+        let unused = Set(previous.meals.compactMap(\.photo)).subtracting(current.meals.compactMap(\.photo))
+        for key in unused where key.count == 64 && key.allSatisfy(\.isHexDigit) {
+            try? fm.removeItem(at: media.appendingPathComponent(key))
+        }
+    }
     func addPhoto(_ bytes: Data) throws -> String {
         let name = digest(bytes)
         try fm.createDirectory(at: media, withIntermediateDirectories: true)
@@ -106,6 +114,7 @@ struct Vault {
         guard try Data(contentsOf: copy) == before else { throw VitaError("无法保存恢复前副本") }
         for bytes in data.photos.values { _ = try addPhoto(bytes) }
         try save(data.journal)
+        removeUnusedPhotos(previous:current,current:data.journal)
         return data.journal
     }
 }

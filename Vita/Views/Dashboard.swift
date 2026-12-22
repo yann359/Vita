@@ -206,7 +206,10 @@ struct MealLog: View {
                 .swipeActions {
                     Button("删除",role:.destructive) {
                         store.change { j,_ in
-                            if weight { j.weights.removeAll { $0.id == r.id } }
+                            if weight {
+                                j.weights.removeAll { $0.id == r.id }
+                                j.profile.weight = j.weights.sorted { $0.date < $1.date }.last?.value ?? 0
+                            }
                             else { j.water.removeAll { $0.id == r.id } }
                         }
                     }
@@ -282,7 +285,7 @@ struct ReadingForm: View {
                         Button("保存") {
                             let r = Reading(date:Meal(date:store.day).date,value:value)
                             store.change({ j,_ in
-                                if weight { j.weights.append(r); j.profile.weight = j.weights.max(by:{$0.date < $1.date})?.value ?? value }
+                                if weight { j.weights.append(r); j.profile.weight = j.weights.sorted { $0.date < $1.date }.last?.value ?? value }
                                 else { j.water.append(r) }
                             }) { dismiss() }
                         }.disabled(value <= 0 || store.busy)
