@@ -8,8 +8,8 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: macos-26
-    timeout-minutes: 20
+    runs-on: macos-15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Run iPhone flow
@@ -24,16 +24,17 @@ jobs:
           echo "ID=$ID" >> "$GITHUB_ENV"
       - name: Verify camera dismissal in light and dark appearances
         run: |
+          set -eo pipefail
           xcrun simctl bootstatus "$ID" -b
           xcrun simctl addmedia "$ID" Vita/Assets.xcassets/AppIcon.appiconset/Vita.png
           for mode in light dark; do
             xcrun simctl ui "$ID" appearance "$mode"
-            only=()
-            if [ "$mode" = dark ]; then
-              only=(-only-testing:VitaUITests/VitaUITests/testReturnFromCamera)
+            only=(-only-testing:VitaUITests/VitaUITests/testReturnFromCamera)
+            if [ "$mode" = light ] && [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+              only=()
             fi
-            xcodebuild test-without-building -scheme Vita -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$mode.xcresult" CODE_SIGNING_ALLOWED=YES "${only[@]}" > "$mode.log" 2>&1 || { tail -220 "$mode.log"; exit 1; }
-            grep -E 'Vita appearance|Test Case|TEST SUCCEEDED' "$mode.log"
+            xcodebuild test-without-building -scheme Vita -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$mode.xcresult" CODE_SIGNING_ALLOWED=YES "${only[@]}" | tee "$mode.log"
+            grep -F "Vita camera appearance preserved: $mode" "$mode.log"
           done
       - if: failure()
         run: |

@@ -73,22 +73,27 @@ final class VitaUITests: XCTestCase {
         album.tap()
         // The covered meal calendar is still in the accessibility tree. Wait for
         // an actual, tappable photo thumbnail rather than the first list cell.
-        func isThumbnail(_ element: XCUIElement) -> Bool {
-            let frame = element.frame
-            return frame.width >= 72 && frame.width < 210 &&
-                abs(frame.width - frame.height) < 8 && element.isHittable
-        }
-        var thumbnail: XCUIElement?
-        for _ in 0..<6 {
-            for query in [app.cells, app.images, app.buttons, app.otherElements] {
-                thumbnail = query.allElementsBoundByAccessibilityElement.first(where:isThumbnail)
-                if thumbnail != nil { break }
+        let bounds = app.frame
+        func thumbnail(in node: any XCUIElementSnapshot) -> CGRect? {
+            let frame = node.frame
+            if [.cell, .image, .button].contains(node.elementType),
+               frame.width >= 72, frame.width < bounds.width/2,
+               abs(frame.width - frame.height) < 8, bounds.contains(frame) { return frame }
+            for child in node.children {
+                if let frame = thumbnail(in:child) { return frame }
             }
-            if thumbnail != nil { break }
-            sleep(1)
+            return nil
         }
-        let photo = try XCTUnwrap(thumbnail,app.debugDescription)
-        photo.tap()
+        // One snapshot per attempt avoids a separate UI automation round trip
+        // for each of the hundreds of elements in Photos.
+        var frame: CGRect?
+        for _ in 0..<8 {
+            sleep(1)
+            frame = thumbnail(in:try app.snapshot())
+            if frame != nil { break }
+        }
+        let photo = try XCTUnwrap(frame,app.debugDescription)
+        app.coordinate(withNormalizedOffset:CGVector(dx:photo.midX/bounds.width,dy:photo.midY/bounds.height)).tap()
         // Both camera and library images go through prepare(), recognition and review.
         let crop = app.buttons["裁剪"].firstMatch
         let back = app.buttons["返回照片"].firstMatch
@@ -105,5 +110,6 @@ final class VitaUITests: XCTestCase {
         XCTAssertTrue(camera.waitForExistence(timeout:10))
         XCTAssertTrue(app.tabBars.buttons["饮食"].firstMatch.isSelected)
         XCTAssertEqual(try isLight(app),light)
+        print("Vita camera appearance preserved: \(light ? "light" : "dark")")
     }
 }
