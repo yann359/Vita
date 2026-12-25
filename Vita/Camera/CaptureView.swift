@@ -76,7 +76,9 @@ struct CaptureView: View {
                 }
             }.padding()
         }
-        .preferredColorScheme(.dark).tint(.white)
+        // Keep the viewfinder dark without setting a preference on the presenting window.
+        .environment(\.colorScheme, .dark)
+        .tint(.white)
         .task(id:active) { if active { await camera.start() } else { camera.stop() } }
         .onDisappear { work?.cancel(); camera.stop() }
         .onChange(of:camera.data) { _,raw in if let raw { camera.data = nil; prepare(raw) } }
@@ -100,7 +102,7 @@ struct CaptureView: View {
         }
         .sheet(item:$draft) { meal in
             MealEditor(meal:meal,image:image,pending:unmatched) { store.capture = false }
-                .preferredColorScheme(nil).tint(.lagoon).errors(store)
+                .tint(.lagoon).errors(store)
         }
         .sensoryFeedback(.selection,trigger:draft?.id)
     }

@@ -115,7 +115,8 @@ struct HomeTabs: View {
         })) {
             Tab("今日",systemImage:"house.fill",value:0) { Dashboard() }
             Tab("饮食",systemImage:"fork.knife",value:1) { MealLog() }
-            Tab("拍照",systemImage:"camera.circle.fill",value:2) { CaptureView() }
+            // The selection binding opens the cover and preserves the current tab.
+            Tab("拍照",systemImage:"camera.circle.fill",value:2) { Color.clear }
             Tab("趋势",systemImage:"chart.xyaxis.line",value:3) { Trends() }
             Tab("我的",systemImage:"person.crop.circle",value:4) { ProfileView() }
         }

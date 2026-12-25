@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['UITests/**', '.github/workflows/smoke.yml']
+    paths: ['UITests/**', 'Vita/Camera/CaptureView.swift', 'Vita/VitaApp.swift', '.github/workflows/smoke.yml']
 permissions:
   contents: read
 jobs:
@@ -22,18 +22,27 @@ jobs:
           xcodegen generate
           xcodebuild build-for-testing -quiet -scheme Vita -destination "platform=iOS Simulator,id=$ID" CODE_SIGNING_ALLOWED=YES
           echo "ID=$ID" >> "$GITHUB_ENV"
-      - name: Review dashboard in dark appearance
+      - name: Verify camera dismissal in light and dark appearances
         run: |
           xcrun simctl bootstatus "$ID" -b
-          xcrun simctl ui "$ID" appearance dark
-          xcodebuild test-without-building -scheme Vita -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath Smoke.xcresult CODE_SIGNING_ALLOWED=YES > smoke.log 2>&1 || { tail -180 smoke.log; exit 1; }
-          tail -30 smoke.log
-      - if: always()
+          xcrun simctl addmedia "$ID" Vita/Assets.xcassets/AppIcon.appiconset/Vita.png
+          for mode in light dark; do
+            xcrun simctl ui "$ID" appearance "$mode"
+            only=()
+            if [ "$mode" = dark ]; then
+              only=(-only-testing:VitaUITests/VitaUITests/testReturnFromCamera)
+            fi
+            xcodebuild test-without-building -scheme Vita -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$mode.xcresult" CODE_SIGNING_ALLOWED=YES "${only[@]}" > "$mode.log" 2>&1 || { tail -220 "$mode.log"; exit 1; }
+            grep -E 'Vita appearance|Test Case|TEST SUCCEEDED' "$mode.log"
+          done
+      - if: failure()
         run: |
-          xcrun xcresulttool export attachments --path Smoke.xcresult --output-path shots
           mkdir captures
-          find shots -type f -name '*.png' -exec cp {} captures/ \;
-      - if: always()
+          for result in *.xcresult; do
+            xcrun xcresulttool export attachments --path "$result" --output-path "$result-shots"
+            find "$result-shots" -type f -name '*.png' -exec cp {} captures/ \;
+          done
+      - if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: Simulator
