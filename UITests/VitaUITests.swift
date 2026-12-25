@@ -71,16 +71,31 @@ final class VitaUITests: XCTestCase {
         let album = app.buttons["相册"].firstMatch
         XCTAssertTrue(album.waitForExistence(timeout:10),app.debugDescription)
         album.tap()
-        let photo = app.collectionViews.cells.firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout:20),app.debugDescription)
+        // The covered meal calendar is still in the accessibility tree. Wait for
+        // an actual, tappable photo thumbnail rather than the first list cell.
+        func isThumbnail(_ element: XCUIElement) -> Bool {
+            let frame = element.frame
+            return frame.width >= 72 && frame.width < 210 &&
+                abs(frame.width - frame.height) < 8 && element.isHittable
+        }
+        var thumbnail: XCUIElement?
+        for _ in 0..<6 {
+            for query in [app.cells, app.images, app.buttons, app.otherElements] {
+                thumbnail = query.allElementsBoundByAccessibilityElement.first(where:isThumbnail)
+                if thumbnail != nil { break }
+            }
+            if thumbnail != nil { break }
+            sleep(1)
+        }
+        let photo = try XCTUnwrap(thumbnail,app.debugDescription)
         photo.tap()
         // Both camera and library images go through prepare(), recognition and review.
         let crop = app.buttons["裁剪"].firstMatch
         let back = app.buttons["返回照片"].firstMatch
-        let ready = XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
-            back.exists || crop.exists
-        }, object:nil)
-        XCTAssertEqual(XCTWaiter.wait(for:[ready],timeout:60),.completed,app.debugDescription)
+        for _ in 0..<50 {
+            if back.exists || (crop.exists && crop.isHittable) { break }
+            sleep(1)
+        }
         if !back.exists { app.buttons["手动记录"].firstMatch.tap() }
         XCTAssertTrue(back.waitForExistence(timeout:10),app.debugDescription)
         XCTAssertEqual(try isLight(app),light)
